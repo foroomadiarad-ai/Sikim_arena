@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Legend Arena - Pixel MOBA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#f5f7ff;font-family:Tahoma,Arial;display:flex;justify-content:center;min-height:100vh}
+#app{width:min(100vw,900px);padding:12px;display:flex;flex-direction:column;gap:10px}
+header{display:flex;justify-content:space-between;align-items:center;background:#1c2940;border:2px solid #405579;padding:10px 14px;border-radius:10px}
+h1{font-size:20px;margin:0;color:#ffe08a}.sub{font-size:11px;color:#aab8d2}
+#select{background:#1c2940;border:2px solid #405579;border-radius:10px;padding:12px}
+.heroes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.hero{background:#263854;border:2px solid #52698c;color:white;border-radius:8px;padding:9px 4px;cursor:pointer;font-weight:bold}.hero.sel{border-color:#ffdc76;background:#405276}.emoji{font-size:28px;display:block;margin-bottom:5px}
+button{font-family:inherit}#start{margin-top:10px;width:100%;padding:12px;border:0;border-radius:8px;background:#e8b94f;color:#241a08;font-weight:bold;font-size:16px}
+#gamewrap{position:relative;border:3px solid #53688b;border-radius:10px;overflow:hidden;background:#182b28}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:none}
+#hud{display:flex;justify-content:space-between;gap:8px;font-size:13px;background:#1c2940;padding:9px;border-radius:8px}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:15px}
+.pad{display:grid;grid-template-columns:42px 42px 42px;grid-template-rows:42px 42px 42px;gap:3px}
+.pad button,.skill{background:#344968;color:white;border:2px solid #7186a8;border-radius:9px;font-size:17px}
+.pad button:nth-child(1){grid-column:2;grid-row:1}.pad button:nth-child(2){grid-column:1;grid-row:2}.pad button:nth-child(3){grid-column:2;grid-row:2}.pad button:nth-child(4){grid-column:3;grid-row:2}.pad button:nth-child(5){grid-column:2;grid-row:3}
+.skill{width:82px;height:68px;background:#7650a7;border-color:#c49cff;font-weight:bold}
+.note{font-size:11px;color:#aab8d2;text-align:center}
+@media(min-width:650px){.controls{justify-content:center;gap:80px}}
+</style></head>
+<body><main id="app">
+<header><div><h1>LEGEND ARENA</h1><div class="sub">Pixel MOBA • نسخه آزمایشی قابل بازی</div></div><div>⚔️ <b>۵ در ۵</b></div></header>
+<section id="select"><b>قهرمانت را انتخاب کن</b><div class="heroes" id="heroes">
+<button class="hero sel" data-hero="angel"><span class="emoji">👼</span>آزراِل</button>
+<button class="hero" data-hero="warrior"><span class="emoji">🛡️</span>دراگون</button>
+<button class="hero" data-hero="demon"><span class="emoji">😈</span>مالگور</button>
+<button class="hero" data-hero="elf"><span class="emoji">🏹</span>اِلایرا</button></div><button id="start">شروع نبرد</button></section>
+<div id="hud"><span id="hp">❤️ جان: 100</span><span id="score">⭐ امتیاز: 0</span><span id="wave">👾 موج: 1</span></div>
+<div id="gamewrap"><canvas id="c" width="480" height="320"></canvas></div>
+<div class="controls"><div class="pad">
+<button data-dir="up">▲</button><button data-dir="left">◀</button><button data-dir="stop">●</button><button data-dir="right">▶</button><button data-dir="down">▼</button></div>
+<button class="skill" id="skill">قدرت ویژه<br>⚡</button></div>
+<div class="note">با دکمه‌ها یا کلیدهای جهت‌دار حرکت کن؛ با قدرت ویژه دشمنان نزدیک را بزن. هدف: نابودی موج دشمن‌ها!</div>
+</main>
+<script>
+const c=document.getElementById('c'),ctx=c.getContext('2d');let hero='angel',running=false,keys={},score=0,wave=1,hp=100,player={x:95,y:160,r:9},enemies=[],shots=[],skillFlash=0;
+const colors={angel:'#f5df79',warrior:'#7fc3e8',demon:'#e56a63',elf:'#79d68c'};
+document.querySelectorAll('.hero').forEach(b=>b.onclick=()=>{document.querySelectorAll('.hero').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');hero=b.dataset.hero});
+function spawn(){enemies=[];for(let i=0;i<Math.min(3+wave,9);i++)enemies.push({x:330+Math.random()*120,y:25+Math.random()*270,h:2+Math.floor(wave/2),cool:0})}
+document.getElementById('start').onclick=()=>{document.getElementById('select').style.display='none';running=true;score=0;hp=100;wave=1;player={x:95,y:160,r:9};spawn();loop()};
+function draw(){ctx.fillStyle='#24453b';ctx.fillRect(0,0,480,320);
+ for(let y=0;y<320;y+=16)for(let x=0;x<480;x+=16){ctx.fillStyle=((x+y)/16)%2?'#294b40':'#2b5043';ctx.fillRect(x,y,15,15)}
+ // lanes and towers
+ ctx.fillStyle='#9b895d';ctx.fillRect(0,139,480,42);ctx.fillStyle='#c2ad77';ctx.fillRect(0,143,480,34);
+ ctx.fillStyle='#5379ad';ctx.fillRect(22,126,24,66);ctx.fillStyle='#8c4545';ctx.fillRect(430,126,26,66);
+ ctx.fillStyle='#d9e8ff';ctx.font='10px monospace';ctx.fillText('ALLY',18,119);ctx.fillText('ENEMY',420,119);
+ // player
+ ctx.fillStyle='#111';ctx.fillRect(player.x-7,player.y+7,15,3);ctx.fillStyle=colors[hero];ctx.fillRect(player.x-7,player.y-7,14,14);ctx.fillStyle='#202b3a';ctx.fillRect(player.x-3,player.y-11,6,5);ctx.fillStyle='#fff';ctx.fillRect(player.x-3,player.y-4,2,2);ctx.fillRect(player.x+2,player.y-4,2,2);
+ // enemies
+ enemies.forEach(e=>{ctx.fillStyle='#291a27';ctx.fillRect(e.x-7,e.y-7,14,14);ctx.fillStyle='#d85c62';ctx.fillRect(e.x-6,e.y-6,12,12);ctx.fillStyle='#fff';ctx.fillRect(e.x-3,e.y-2,2,2);ctx.fillRect(e.x+2,e.y-2,2,2);ctx.fillStyle='#1b1b1b';ctx.fillRect(e.x-8,e.y-12,16,3);ctx.fillStyle='#76d66f';ctx.fillRect(e.x-8,e.y-12,16*(e.h/(2+Math.floor(wave/2))),3)});
+ shots.forEach(s=>{ctx.fillStyle='#ffe47a';ctx.fillRect(s.x-3,s.y-3,6,6)});
+ if(skillFlash>0){ctx.strokeStyle='#fff2a1';ctx.lineWidth=4;ctx.beginPath();ctx.arc(player.x,player.y,skillFlash,0,Math.PI*2);ctx.stroke();skillFlash-=4}
+}
+function move(){let dx=0,dy=0;if(keys.left)dx--;if(keys.right)dx++;if(keys.up)dy--;if(keys.down)dy++;player.x=Math.max(12,Math.min(468,player.x+dx*2.7));player.y=Math.max(16,Math.min(304,player.y+dy*2.7));
+ enemies.forEach(e=>{let vx=player.x-e.x,vy=player.y-e.y,d=Math.hypot(vx,vy)||1;e.x+=vx/d*.48;e.y+=vy/d*.48;if(d<17&&Math.random()<.025)hp-=3});
+ shots.forEach(s=>{s.x+=s.vx;s.y+=s.vy});shots=shots.filter(s=>s.x<490&&s.x>0&&s.y>0&&s.y<320);
+ for(let i=enemies.length-1;i>=0;i--){let e=enemies[i];for(let j=shots.length-1;j>=0;j--){let s=shots[j];if(Math.hypot(e.x-s.x,e.y-s.y)<12){e.h--;shots.splice(j,1);if(e.h<=0){enemies.splice(i,1);score+=10;break}}}}
+ if(enemies.length===0){wave++;spawn()}if(hp<=0){running=false;alert('نبرد تمام شد! امتیاز: '+score);document.getElementById('select').style.display='block';}
+ document.getElementById('hp').textContent='❤️ جان: '+Math.max(0,hp);document.getElementById('score').textContent='⭐ امتیاز: '+score;document.getElementById('wave').textContent='👾 موج: '+wave;
+}
+function attack(){if(!running)return;let target=enemies.sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y))[0];if(!target)return;let dx=target.x-player.x,dy=target.y-player.y,d=Math.hypot(dx,dy)||1;shots.push({x:player.x,y:player.y,vx:dx/d*5,vy:dy/d*5})}
+function loop(){if(!running)return;move();draw();requestAnimationFrame(loop)}
+document.getElementById('skill').onclick=()=>{if(!running)return;skillFlash=55;enemies=enemies.filter(e=>{if(Math.hypot(e.x-player.x,e.y-player.y)<65){score+=10;return false}return true})};
+document.querySelectorAll('[data-dir]').forEach(b=>{let d=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();if(d==='stop'){attack();return}keys[d]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[d]=false))});
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='arrowup'||k==='w')keys.up=true;if(k==='arrowdown'||k==='s')keys.down=true;if(k==='arrowleft'||k==='a')keys.left=true;if(k==='arrowright'||k==='d')keys.right=true;if(k===' ')attack()});
+window.addEventListener('keyup',e=>{let k=e.key.toLowerCase();if(k==='arrowup'||k==='w')keys.up=false;if(k==='arrowdown'||k==='s')keys.down=false;if(k==='arrowleft'||k==='a')keys.left=false;if(k==='arrowright'||k==='d')keys.right=false});
+draw();
+</script></body></html>
